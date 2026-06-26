@@ -1,5 +1,6 @@
 ﻿using Amazon.Rekognition;
 using Amazon.Rekognition.Model;
+using FaceServiceApp.Constants;
 using FaceServiceApp.Data;
 using FaceServiceApp.Dtos.Requests;
 using FaceServiceApp.Dtos.Responses;
@@ -43,7 +44,7 @@ namespace FaceServiceApp.Services.AWS
                 Provider = "AWS",
                 IsLive = false,
                 Confidence = 0,
-                Status = "SESSION_CREATED",
+                Status = LivenessSessionStatus.CREATED,
                 CreatedAt = DateTime.UtcNow
             });
 
@@ -56,7 +57,7 @@ namespace FaceServiceApp.Services.AWS
             };
         }
         public async Task<LivenessResultResponse> VerifyAsync(
-    LivenessVerificationRequest request)
+            LivenessVerificationRequest request)
         {
             _logger.LogInformation(
                 "Fetching liveness result for SessionId: {SessionId}",
@@ -71,7 +72,7 @@ namespace FaceServiceApp.Services.AWS
 
             var result = new LivenessResultResponse
             {
-                IsLive = response.Status == "SUCCEEDED",
+                IsLive = response.Status == LivenessSessionStatus.SUCCEEDED,
                 Confidence = response.Confidence ?? 0,
                 Provider = "AWS"
             };
@@ -81,8 +82,8 @@ namespace FaceServiceApp.Services.AWS
 
             if (existing != null)
             {
-                existing.IsLive = result.IsLive;
-                existing.Confidence = result.Confidence;
+                existing.IsLive = response.Status == LivenessSessionStatus.SUCCEEDED;
+                existing.Confidence = response.Confidence ?? 0;
                 existing.Status = response.Status;
                 _db.VerificationLogs.Update(existing);
             }
