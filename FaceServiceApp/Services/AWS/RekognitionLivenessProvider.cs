@@ -15,15 +15,22 @@ namespace FaceServiceApp.Services.AWS
         private readonly IAmazonRekognition _rekognitionClient;
         private readonly ILogger<RekognitionLivenessProvider> _logger;
         private readonly FaceServiceDbContext _db;
+        private readonly float _confidenceThreshold;
+        private readonly float _faceMatchThreshold;
+
 
         public RekognitionLivenessProvider(
             IAmazonRekognition rekognitionClient,
             ILogger<RekognitionLivenessProvider> logger,
-            FaceServiceDbContext db)
+            FaceServiceDbContext db,
+            IConfiguration config)
         {
             _rekognitionClient = rekognitionClient;
             _logger = logger;
             _db = db;
+            _confidenceThreshold = config.GetValue<float>("AWS:LivenessConfidenceThreshold");
+            _faceMatchThreshold = config.GetValue<float>("AWS:FaceMatchThreshold");
+
         }
 
         public async Task<LivenessSessionResponse> CreateSessionAsync()
@@ -72,7 +79,8 @@ namespace FaceServiceApp.Services.AWS
 
             var result = new LivenessResultResponse
             {
-                IsLive = response.Status == LivenessSessionStatus.SUCCEEDED,
+                IsLive = response.Status == LivenessSessionStatus.SUCCEEDED
+                && (response.Confidence ?? 0) >= _confidenceThreshold,
                 Confidence = response.Confidence ?? 0,
                 Provider = "AWS"
             };
@@ -82,8 +90,8 @@ namespace FaceServiceApp.Services.AWS
 
             if (existing != null)
             {
-                existing.IsLive = response.Status == LivenessSessionStatus.SUCCEEDED;
-                existing.Confidence = response.Confidence ?? 0;
+                existing.IsLive = response.Status == LivenessSessionStatus.SUCCEEDED
+                                  && (response.Confidence ?? 0) >= _confidenceThreshold; existing.Confidence = response.Confidence ?? 0;
                 existing.Status = response.Status;
                 _db.VerificationLogs.Update(existing);
             }
@@ -106,5 +114,39 @@ namespace FaceServiceApp.Services.AWS
 
             return result;
         }
+
+        public async Task<FaceComparisonResponse> CompareFacesAsync(
+            FaceComparisonRequest request)
+        {
+            using var sourceStream = new MemoryStream();
+            using var targetStream = new MemoryStream();
+
+            await request.ReferenceImage.CopyToAsync(sourceStream);
+            await request.LiveImage.CopyToAsync(targetStream);
+
+            var response = await _rekognitionClient.CompareFacesAsync(
+                new CompareFacesRequest
+                {
+                    SourceImage = new Image { Bytes = sourceStream },
+                    TargetImage = new Image { Bytes = targetStream },
+                    SimilarityThreshold = _faceMatchThreshold
+                }
+            );
+
+            var isMatch = response.FaceMatches.Any();
+            var confidence = response.FaceMatches.FirstOrDefault()?.Similarity ?? 0;
+
+            _logger.LogInformation(
+                "Face comparison result: IsMatch={IsMatch}, Confidence={Confidence}",
+                isMatch, confidence);
+
+            return new FaceComparisonResponse
+            {
+                IsMatch = isMatch,
+                Confidence = confidence,
+                Provider = "AWS"
+            };
+        }
+
     }
 }

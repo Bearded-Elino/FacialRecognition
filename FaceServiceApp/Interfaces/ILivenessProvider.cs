@@ -10,5 +10,7 @@ namespace FaceServiceApp.Interfaces
 
         Task<LivenessResultResponse> VerifyAsync(
             LivenessVerificationRequest request);
+        Task<FaceComparisonResponse> CompareFacesAsync(FaceComparisonRequest request);
+
     }
 }

@@ -51,5 +51,13 @@ namespace FaceServiceApp.Controllers
 
             return Ok(result);
         }
+
+        [HttpPost("compare")]
+        public async Task<IActionResult> Compare(
+            [FromForm] FaceComparisonRequest request)
+        {
+            var result = await _provider.CompareFacesAsync(request);
+            return Ok(result);
+        }
     }
 }

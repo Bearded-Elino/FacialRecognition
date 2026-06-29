@@ -14,6 +14,11 @@ namespace FaceServiceApp.Services.FaceTek
             _httpClient = httpClient;
         }
 
+        public Task<FaceComparisonResponse> CompareFacesAsync(FaceComparisonRequest request)
+        {
+            throw new NotImplementedException();
+        }
+
         public Task<LivenessSessionResponse>
             CreateSessionAsync()
         {

@@ -15,6 +15,11 @@ namespace FaceServiceApp.Services.Azure
             _sessionClient = sessionClient;
         }
 
+        public Task<FaceComparisonResponse> CompareFacesAsync(FaceComparisonRequest request)
+        {
+            throw new NotImplementedException();
+        }
+
         public async Task<LivenessSessionResponse>
             CreateSessionAsync()
         {
